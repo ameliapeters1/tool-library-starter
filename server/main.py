@@ -6,9 +6,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from data.loans import loans
-from data.members import members
-from data.tools import tools
+from server.data.loans import loans
+from server.data.members import members
+from server.data.tools import tools
 
 load_dotenv()
 
