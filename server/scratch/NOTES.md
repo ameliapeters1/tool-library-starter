@@ -40,3 +40,33 @@ Newsletter name:
 
 Even on high temperature, the results are consistent across the 10 runs. Lower temperature and top_p would still be preferred
 Just because they are consistent, it doesnt mean they are correct. It may be produces the same incorrect answer the whole time. 
+
+# task three
+When I broke the prompt both tries failed and the Malformed error was raised.
+
+Messages 2-8:
+{'category': 'damage_report', 'urgency': 'high', 'next_action': 'escalate_to_staff'} <- The pressure washer I borrowed is leaking petrol and smells like it might be a fire hazard. What should I do?
+    seems to be correctly classified
+
+{'category': 'return_notice', 'urgency': 'low', 'next_action': 'schedule_pickup'} <- I'll be returning the circular saw tomorrow morning when the library opens.
+    urgency is correct, next action should probably be no action needed
+
+
+{'category': 'membership_question', 'urgency': 'low', 'next_action': 'send_info_packet'} <- Are you open on bank holidays?
+    seems to be correctly classified
+
+
+{'category': 'damage_report', 'urgency': 'medium', 'next_action': 'escalate_to_staff'} <- I noticed the tile saw blade is cracked. I don't think I caused it, but wanted to flag it before returning.
+    seems to be correctly classified
+
+
+{'category': 'borrow_request', 'urgency': 'low', 'next_action': 'schedule_pickup'} <- Can I reserve the rototiller for next month? No rush, just planning ahead.
+    seems to be correctly classified
+
+
+{'category': 'membership_question', 'urgency': 'low', 'next_action': 'send_info_packet'} <- How much does an annual membership cost, and is there a discount for students?
+    seems to be correctly classified
+
+
+{'category': 'borrow_request', 'urgency': 'high', 'next_action': 'schedule_pickup'} <- I need a ladder urgently. A tree branch fell on my roof and I need to inspect the damage today.
+    seems to be correctly classified
