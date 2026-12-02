@@ -5,12 +5,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from contextlib import asynccontextmanager
+import time
 
 from .data.loans import loans
 from .data.members import members
 from .data.tools import tools
 from .llm import send_message
 from .llm_errors import MalformedReplyError, to_http_error, with_timeout
+from .retrieval import build_store, store
 
 load_dotenv()
 
@@ -69,6 +72,13 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
 
+@asynccontextmanager
+async def lifespan(app):
+    started = time.perf_counter()
+    build_store()
+    print(f"Embedded {len(tools)} tools in {round(time.perf_counter() - started, 2)*1000} ms")
+    yield
+app = FastAPI(lifespan=lifespan)
 
 # FastAPI responds 422 to an invalid request (e.g. a non-integer id) by
 # default; this API uses 400 Bad Request instead.
