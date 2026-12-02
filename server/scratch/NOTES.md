@@ -70,3 +70,24 @@ Messages 2-8:
 
 {'category': 'borrow_request', 'urgency': 'high', 'next_action': 'schedule_pickup'} <- I need a ladder urgently. A tree branch fell on my roof and I need to inspect the damage today.
     seems to be correctly classified
+
+
+# task four 
+turn 1 | messages: 2 | estimated input tokens: 930
+  assistant: Power tool loan periods vary from 3 to 7 days depending on the specific item.
+
+turn 2 | messages: 5 | estimated input tokens: 1841
+  assistant: Hand tools have loan periods of either 7 or 14 days depending on the item.
+
+turn 3 | messages: 8 | estimated input tokens: 2759
+  assistant: Yes, we have a wheelbarrow, leaf blower, and rototiller available in the garden category.
+
+turn 4 | messages: 11 | estimated input tokens: 3681
+  assistant: There are 18 tools in the catalogue.
+
+turn 5 | messages: 14 | estimated input tokens: 4589
+
+Stopped: Context budget exceeded: about 4589 tokens (budget 4000)
+
+The number of messages is growing by 3 each time, about 900 tokens each time. This is because the code is keeping the full conversation history and adding each new message to it. 
+The responsible line is catalogue_message = {"role": "user", "content": f"[CURRENT CATALOGUE]\n{CATALOGUE_JSON}"}
