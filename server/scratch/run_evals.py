@@ -8,7 +8,12 @@ import sys
 import httpx
 
 questions = [
-    # Paste your questions here, in the same order as eval-questions.md
+    "What equiment do you have for household drilling?",
+    "What gardening tools can I borrow?",
+    "What handheld devices do you have?",
+    "When is the Rototiller due back?",
+    "Can I borrow a tool to help me with my project?",
+    "Where can I go out for lunch in Glasgow?"
 ]
 
 
