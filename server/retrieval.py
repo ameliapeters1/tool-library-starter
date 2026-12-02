@@ -1,7 +1,7 @@
 import math
 
-from .llm import embed
-from .data.tools import tools
+from llm import embed
+from data.tools import tools
 
 def dot_product(a,b):
     total = 0
@@ -13,7 +13,7 @@ def magnitude(vector):
     return math.sqrt(dot_product(vector, vector))
 
 def cosine_similarity(a, b):
-    return dot_product(a, b) / (magnitude(a) * magnitude(b))
+    return round(dot_product(a, b) / (magnitude(a) * magnitude(b)), 2)
 
 def tool_to_text(tool):
     return (
@@ -42,3 +42,14 @@ def build_store():
         text = tool_to_text(tool)
         vector = embed(text)
         store.append({"item": tool, "text": text, "vector": vector})
+
+def retrieve(question, k=3):
+    question_vector = embed(question)
+
+    scores = []
+    for tool in store:
+        score = cosine_similarity(question_vector, tool["vector"])
+        scores.append({"item": tool["item"], "score": score})
+
+    scores.sort(key=lambda x: x["score"], reverse=True)
+    return scores[:k]
