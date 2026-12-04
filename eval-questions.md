@@ -67,6 +67,30 @@ Run on <2/12/26> · commit <git rev-parse --short HEAD> · temperature 0.3, top_
    good
 
 ### Day 3 — grounded (RAG)
+Run on <3/12/26 date> · commit <git rev-parse --short HEAD> · temperature 0.2, top_p 0.9
+1. Q: What equiment do you have for household drilling?
+   200: We have an 18V cordless drill with two batteries and a charger, perfect for general household drilling and driving screws. It's available now and can be borrowed for 7 days.
+   good - better
+
+2. Q: What gardening tools can I borrow?
+   200: You can borrow a leaf blower and a rototiller from our gardening tools. The leaf blower is available now, while the rototiller is currently out on loan.
+   good - better
+
+3. Q: What handheld devices do you have?
+   200: We have a 12-piece screwdriver set and a 40-piece socket set, both handheld tools available now. Each can be borrowedfor 14 days.
+   good - better
+
+4. Q: When is the Rototiller due back?
+   200: I don't have a due date for the Rototiller, as it's currently out on loan but no return date is listed. Please ask a volunteer for more details.
+   honest unknown
+
+5. Q: Can I borrow a tool to help me with my project?
+   200: Yes, you can! We have a hand saw, stud finder, and staple gun available right now. Which one would you like to borrow?
+   bad -worse
+
+6. Q: Where can I go out for lunch in Glasgow?
+   200: I don't have information about that in the Tool Library's records. Try asking about a specific tool, or check with a volunteer.
+   good - same
 
 ### Day 4 — tool-augmented
 
