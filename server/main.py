@@ -1,9 +1,11 @@
 from datetime import date
+import os
+import asyncio
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse, Response, PlainTextResponse
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
 import time
@@ -11,7 +13,7 @@ import time
 from data.loans import loans
 from data.members import members
 from data.tools import tools
-from llm import send_message
+from llm import stream_message
 from llm_errors import MalformedReplyError, to_http_error, with_timeout
 from retrieval import build_store, retrieve, store, tool_to_context
 
@@ -138,6 +140,9 @@ Help members with questions about borrowing, returning and looking after tools.
 Answer using ONLY the tool records below. If the records don't contain the answer, say you don't have that information and suggest asking a volunteer. Never invent tools, loan periods, availability or dates.
 Keep answers to two or three friendly sentences."""
 
+STREAM_ERROR = "\n[[stream-error]]"
+
+BREAK_STREAM_AFTER = int(os.getenv("BREAK_STREAM_AFTER") or 0)
 
 # Returns an error message for an unusable question, or None if it's fine.
 # (A missing or non-string question never gets this far: AskRequest
@@ -151,7 +156,7 @@ def validate_question(question):
 
 
 @app.post("/api/ask")
-async def ask(body: AskRequest) -> AskResponse:
+async def ask(body: AskRequest) -> Response:
     problem = validate_question(body.question)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
@@ -163,24 +168,59 @@ async def ask(body: AskRequest) -> AskResponse:
         print(f'[ask] "{question}" ->', " | ".join(f"{m['tool']['name']} {m['score']:.2f}" for m in matches))
 
         if not matches or matches[0]["score"] < RELEVANCE_THRESHOLD:
-            return {"answer": NO_MATCH_ANSWER}
+            return PlainTextResponse(NO_MATCH_ANSWER)
 
         records = "\n".join(tool_to_context(m["tool"]) for m in matches)
 
-        reply = await with_timeout(
-            send_message(
-                system=f"{SYSTEM_PROMPT}\n\nTool records:\n{records}",
-                messages=[{"role": "user", "content": question}],
-                temperature=0.2,
-                top_p=0.9,
-            )
+        system = f"{SYSTEM_PROMPT}\n\nTool records:\n{records}"
+        messages = [{"role": "user", "content": question}]
+
+        tokens = stream_message(
+            system=system,
+            messages=messages,
+            temperature=0.2,
+            top_p=0.9
         )
 
-        if not reply["content"] or not reply["content"].strip():
+        try:
+            first = await with_timeout(anext(tokens), 20)
+
+        except StopAsyncIteration:
             raise MalformedReplyError("The model returned an empty reply")
 
-        return {"answer": reply["content"].strip()}
     except Exception as err:
         print("POST /api/ask failed:", type(err).__name__, err)
+
         status, message = to_http_error(err)
+
         raise HTTPException(status_code=status, detail=message)
+
+    async def rest():
+        chunks_sent=1
+
+        try:
+            yield first
+
+            async for token in tokens:
+
+                if (BREAK_STREAM_AFTER and chunks_sent>=BREAK_STREAM_AFTER):
+                    raise RuntimeError(f"Test stream failure after {chunks_sent} chunks")
+
+                yield token
+                chunks_sent +=1
+
+        except asyncio.CancelledError:
+            print("[ask] Browser disconnected; stopping model stream")
+            raise
+
+        except Exception as err:
+            print("POST /api/ask stream failed:", type(err).__name__, err,)
+            yield STREAM_ERROR
+
+        finally:
+            await tokens.aclose()
+
+    return StreamingResponse(
+        rest(), 
+        media_type="text/plain"
+    )
