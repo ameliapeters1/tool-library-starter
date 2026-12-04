@@ -6,9 +6,11 @@ export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // function sends users qs to backend and updates chat with response
   const sendMessage = async (question: string) => {
     const trimmedQuestion = question.trim();
 
+    // stop if empty q or another q processing to prevent errors and duplicates
     if (!trimmedQuestion || loading) return;
 
     const userMessage: ChatMessage = {
@@ -23,18 +25,19 @@ export function useChat() {
     try {
       const response = await askQuestion(trimmedQuestion);
 
+      // AI's response set and added to convo
       const assistantMessage: ChatMessage = {
         id: Date.now() + 1,
         role: "assistant",
         content: response.answer,
       };
-
       setMessages((prev) => [...prev, assistantMessage]);
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.";
+    
+      // catch API request failures, adds error to convo so user can see
+    } catch (err) {
+      const errorMessage = err instanceof Error ? 
+        err.message : 
+        "Something went wrong. Please try again.";
 
       const assistantMessage: ChatMessage = {
         id: Date.now() + 1,

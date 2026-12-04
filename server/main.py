@@ -133,6 +133,7 @@ MAX_QUESTION_LENGTH = 500
 
 RELEVANCE_THRESHOLD = 0.25
 
+# default response
 NO_MATCH_ANSWER = "I don't have information about that in the Tool Library's records. Try asking about a specific tool, or check with a volunteer."
 
 SYSTEM_PROMPT = """You are the assistant for the Neighbourhood Tool Library, a community library where members borrow tools instead of buying them.
@@ -142,6 +143,8 @@ Keep answers to two or three friendly sentences."""
 
 STREAM_ERROR = "\n[[stream-error]]"
 
+# read the streaming failure test setting from env. If BREAK_STREAM_AFTER is 0, streaming failures are disabled, 
+# otherwise, the stream will deliberately fail after a specified number of chunks
 BREAK_STREAM_AFTER = int(os.getenv("BREAK_STREAM_AFTER") or 0)
 
 # Returns an error message for an unusable question, or None if it's fine.
@@ -154,9 +157,10 @@ def validate_question(question):
         return f"Please keep your question under {MAX_QUESTION_LENGTH} characters."
     return None
 
-
+# receives a question, retrieves relevant tool records, sends to llm and streams the answer
 @app.post("/api/ask")
 async def ask(body: AskRequest) -> Response:
+    # validate question and if fails, return HTTP 400 to save unnecessary time
     problem = validate_question(body.question)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
@@ -164,17 +168,24 @@ async def ask(body: AskRequest) -> Response:
     question = body.question.strip()
 
     try:
+        # get 3 most relevant tool records
         matches = retrieve(question, 3)
+        # log question and tools
         print(f'[ask] "{question}" ->', " | ".join(f"{m['tool']['name']} {m['score']:.2f}" for m in matches))
 
+        # if no relevant matches, return default answer
         if not matches or matches[0]["score"] < RELEVANCE_THRESHOLD:
             return PlainTextResponse(NO_MATCH_ANSWER)
 
+        # convert retrieved tool back into text for the llm
         records = "\n".join(tool_to_context(m["tool"]) for m in matches)
 
+        # add retrieved tool to system prompt
         system = f"{SYSTEM_PROMPT}\n\nTool records:\n{records}"
+        # create conversation message cont
         messages = [{"role": "user", "content": question}]
 
+        # ask the llm to generate a response as a stream of tokens instead of one complete response
         tokens = stream_message(
             system=system,
             messages=messages,
@@ -183,11 +194,14 @@ async def ask(body: AskRequest) -> Response:
         )
 
         try:
+            # wait for the first token for max 20s - helps detects problems before starting streaming
             first = await with_timeout(anext(tokens), 20)
 
+        # if the model has no tokens, treat as malformed
         except StopAsyncIteration:
             raise MalformedReplyError("The model returned an empty reply")
 
+    # handle errors before streaming
     except Exception as err:
         print("POST /api/ask failed:", type(err).__name__, err)
 
@@ -195,31 +209,39 @@ async def ask(body: AskRequest) -> Response:
 
         raise HTTPException(status_code=status, detail=message)
 
+    # stream the remaining response
     async def rest():
         chunks_sent=1
 
         try:
+            # send first token to client
             yield first
 
+            # read rest of the tokens
             async for token in tokens:
 
+                # optional test - deliberately break stream
                 if (BREAK_STREAM_AFTER and chunks_sent>=BREAK_STREAM_AFTER):
                     raise RuntimeError(f"Test stream failure after {chunks_sent} chunks")
-
+                # send next token, increase chunk count
                 yield token
                 chunks_sent +=1
 
+        # if browser disconnects, stop streaming
         except asyncio.CancelledError:
             print("[ask] Browser disconnected; stopping model stream")
             raise
 
+        # handles errors that occur after streaming has started
         except Exception as err:
             print("POST /api/ask stream failed:", type(err).__name__, err,)
             yield STREAM_ERROR
 
+        # close the llms async generator
         finally:
             await tokens.aclose()
 
+    # streamingresponse sends the generated text progressively instead of waiting for entire ansser
     return StreamingResponse(
         rest(), 
         media_type="text/plain"
