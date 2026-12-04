@@ -8,16 +8,14 @@ from pydantic import BaseModel
 from contextlib import asynccontextmanager
 import time
 
-from .data.loans import loans
-from .data.members import members
-from .data.tools import tools
-from .llm import send_message
-from .llm_errors import MalformedReplyError, to_http_error, with_timeout
-from .retrieval import build_store, store
+from data.loans import loans
+from data.members import members
+from data.tools import tools
+from llm import send_message
+from llm_errors import MalformedReplyError, to_http_error, with_timeout
+from retrieval import build_store, retrieve, store, tool_to_context
 
 load_dotenv()
-
-app = FastAPI()
 
 
 class Tool(BaseModel):
@@ -72,13 +70,17 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
 
+
 @asynccontextmanager
 async def lifespan(app):
     started = time.perf_counter()
     build_store()
-    print(f"Embedded {len(tools)} tools in {round(time.perf_counter() - started, 2)*1000} ms")
+    print(f"Embedded {len(store)} tools in {round(time.perf_counter() - started, 2)*1000} ms")
     yield
+
+
 app = FastAPI(lifespan=lifespan)
+
 
 # FastAPI responds 422 to an invalid request (e.g. a non-integer id) by
 # default; this API uses 400 Bad Request instead.
@@ -127,9 +129,13 @@ def get_overdue_loans() -> LoansResponse:
 
 MAX_QUESTION_LENGTH = 500
 
+RELEVANCE_THRESHOLD = 0.25
+
+NO_MATCH_ANSWER = "I don't have information about that in the Tool Library's records. Try asking about a specific tool, or check with a volunteer."
+
 SYSTEM_PROMPT = """You are the assistant for the Neighbourhood Tool Library, a community library where members borrow tools instead of buying them.
 Help members with questions about borrowing, returning and looking after tools.
-You cannot see the library's catalogue, stock levels, loan records or member details. If a question needs any of that, say clearly that you can't check it and suggest asking a volunteer. Never invent tool names, availability, loan periods or prices.
+Answer using ONLY the tool records below. If the records don't contain the answer, say you don't have that information and suggest asking a volunteer. Never invent tools, loan periods, availability or dates.
 Keep answers to two or three friendly sentences."""
 
 
@@ -150,14 +156,22 @@ async def ask(body: AskRequest) -> AskResponse:
     if problem:
         raise HTTPException(status_code=400, detail=problem)
 
+    question = body.question.strip()
+
     try:
+        matches = retrieve(question, 3)
+        print(f'[ask] "{question}" ->', " | ".join(f"{m['tool']['name']} {m['score']:.2f}" for m in matches))
+
+        if not matches or matches[0]["score"] < RELEVANCE_THRESHOLD:
+            return {"answer": NO_MATCH_ANSWER}
+
+        records = "\n".join(tool_to_context(m["tool"]) for m in matches)
+
         reply = await with_timeout(
             send_message(
-                system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": body.question.strip()}],
-                # Short, friendly prose: a little variety reads naturally,
-                # but low enough that it stays on-task and doesn't wander.
-                temperature=0.3,
+                system=f"{SYSTEM_PROMPT}\n\nTool records:\n{records}",
+                messages=[{"role": "user", "content": question}],
+                temperature=0.2,
                 top_p=0.9,
             )
         )
