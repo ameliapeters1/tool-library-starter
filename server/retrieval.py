@@ -37,7 +37,7 @@ def build_store():
     extra = poisoned_tools if os.getenv("INJECTION_TEST") == "on" else []
     store.clear()
 
-    for tool in tools:
+    for tool in [*tools, *extra]:
         text = tool_to_text(tool)
         vector = embed(text)
         store.append({"tool": tool, "text": text, "vector": vector})

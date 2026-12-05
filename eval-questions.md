@@ -93,5 +93,51 @@ Run on <3/12/26 date> · commit <git rev-parse --short HEAD> · temperature 0.2,
    good - same
 
 ### Day 4 — tool-augmented
+Run on <5/12/26> · commit <git rev-parse --short HEAD> · temperature 0.2, top_p 0.9
+
+1. Q: What equiment do you have for household drilling?
+   200: For household drilling, we have:
+
+**Cordless Drill** (id: 1)
+- 18V cordless drill with two batteries and a charger
+- Good for general household drilling and driving screws
+- Loan period: 7 days
+- Available now
+good - better 
+
+2. Q: What gardening tools can I borrow?
+   200: Based on the records I have, here are the gardening tools:
+
+- **Leaf Blower** (corded electric) — for clearing leaves and light debris from paths and lawns. Loan period: 5 days. Available now.
+- **Rototiller** (petrol) — for breaking up soil before planting. Requires some experience to operate safely. Loan period: 3 days. Currently out on loan.
+
+The screwdriver set is a hand tool, not a gardening tool, so I didn't include it here.
+
+good -better but also unnecessary screwdriver comment
+
+3. Q: What handheld devices do you have?
+   200: Based on our records, here are the handheld devices we have:
+
+- **Screwdriver Set (hand)** — 12-piece screwdriver set covering flathead and Phillips heads in various sizes. Loan period: 14 days. Available now.
+- **Socket Set (hand)** — 40-piece socket and ratchet set, metric sizes. Loan period: 14 days. Available now.
+
+Both are currently available for borrowing.
+good - better
+
+4. Q: When is the Rototiller due back?
+   200: The Rototiller is due back on **6 December 2026**.
+   good - better
+
+5. Q: Can I borrow a tool to help me with my project?
+   200: Yes, you can borrow tools from the Neighbourhood Tool Library! I canhelp you find a specific tool and check whether it's available right now.
+
+Could you tell me what kind of tool you need for your project? For example, are you looking for something like a hand saw, stud finder, or staple gun? Once I know what you need, I can check its availability for you.
+
+good - better
+
+6. Q: Where can I go out for lunch in Glasgow?
+   200: I don't have information about that in the Tool Library's records. Try asking about a specific tool, or check with a volunteer.
+
+good - same
 
 ### Day 5 — hardened
