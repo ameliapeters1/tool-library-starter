@@ -1,7 +1,9 @@
 import math
+import os
 
 from llm import embed
 from data.tools import tools
+from data.poisoned_tools import poisoned_tools
 
 def dot_product(a, b):
     total = 0
@@ -32,6 +34,7 @@ def tool_to_context(tool):
 
 store = []
 def build_store():
+    extra = poisoned_tools if os.getenv("INJECTION_TEST") == "on" else []
     store.clear()
 
     for tool in tools:

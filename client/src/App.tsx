@@ -1,25 +1,15 @@
-import {useChat} from './hooks/useChat';
-import MessageList from './components/MessageList';
-import ChatForm from './components/ChatForm';
+import ChatForm from "./components/ChatForm";
+import MessageList from "./components/MessageList";
+import { useChat } from "./hooks/useChat";
 
 function App() {
-  const {messages, sendMessage, loading} = useChat();
-
-  const handleSubmit = (question: string) => {
-    sendMessage(question);
-  }
+  const { messages, busy, ask } = useChat();
 
   return (
     <div className="page">
       <h1>Neighbourhood Tool Library</h1>
-      <h2>Chat with me</h2>
-      <p>Ask me questions about the tool library!</p>
-
-      {loading && <p>I'm thinking...</p>}
-
       <MessageList messages={messages} />
-
-      <ChatForm onSend={handleSubmit} />
+      <ChatForm busy={busy} onAsk={(question) => void ask(question)} />
     </div>
   );
 }

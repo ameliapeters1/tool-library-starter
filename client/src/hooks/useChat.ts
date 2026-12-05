@@ -1,59 +1,39 @@
 import { useState } from "react";
-import type { ChatMessage } from "../types";
-import { askQuestion } from "../api/ask";
+import { streamAnswer } from "../api/ask";
+import type { AssistantMessage, ChatMessage } from "../types";
 
-export function useChat() {
+type AssistantFields = Partial<Omit<AssistantMessage, "role">>;
+
+export const useChat = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  // function sends users qs to backend and updates chat with response
-  const sendMessage = async (question: string) => {
-    const trimmedQuestion = question.trim();
+  const last = messages.at(-1);
+  const busy = last?.role === "assistant" && (last.status === "waiting" || last.status === "streaming");
 
-    // stop if empty q or another q processing to prevent errors and duplicates
-    if (!trimmedQuestion || loading) return;
+  // Update the newest message with the updater form of setMessages, so we
+  // always change the latest state, not a stale copy from an earlier render.
+  const updateLastMessage = (fields: AssistantFields) => {
+    setMessages((prev) => {
+      const newest = prev.at(-1);
+      if (newest?.role !== "assistant") return prev;
+      return [...prev.slice(0, -1), { ...newest, ...fields }];
+    });
+  };
 
-    const userMessage: ChatMessage = {
-      id: Date.now(),
-      role: "user",
-      content: trimmedQuestion,
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    setLoading(true);
+  const ask = async (question: string) => {
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: question },
+      { role: "assistant", content: "", status: "waiting", error: null },
+    ]);
 
     try {
-      const response = await askQuestion(trimmedQuestion);
-
-      // AI's response set and added to convo
-      const assistantMessage: ChatMessage = {
-        id: Date.now() + 1,
-        role: "assistant",
-        content: response.answer,
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-    
-      // catch API request failures, adds error to convo so user can see
-    } catch (err) {
-      const errorMessage = err instanceof Error ? 
-        err.message : 
-        "Something went wrong. Please try again.";
-
-      const assistantMessage: ChatMessage = {
-        id: Date.now() + 1,
-        role: "assistant",
-        content: `Error: ${errorMessage}`,
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-    } finally {
-      setLoading(false);
+      await streamAnswer(question, (text) => updateLastMessage({ content: text, status: "streaming" }));
+      updateLastMessage({ status: "done" });
+    } catch (err: unknown) {
+      updateLastMessage({ status: "error", error: err instanceof Error ? err.message : String(err) });
     }
   };
 
-  return {
-    messages,
-    loading,
-    sendMessage,
-  };
-}
+  return { messages, busy, ask };
+};
